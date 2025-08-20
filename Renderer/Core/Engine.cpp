@@ -1,5 +1,7 @@
 #include "Engine.h"
 #include <d3dcompiler.h>
+#include <iostream>
+
 #include "Core.h"
 #include "Math/Vector3.h"
 
@@ -135,6 +137,7 @@ Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int heigh
 	}
 
 	// (입력) 정점 배열.
+	// 위치/색상.
 	Vector3 vertices[] = {
 		Vector3(0.0f, 0.5f, 0.5f), Vector3(1.0f, 0.0f, 0.0f),
 		Vector3(0.5f, -0.5f, 0.5f), Vector3(0.0f, 1.0f, 0.0f),
@@ -268,6 +271,16 @@ Engine::~Engine()
 
 void Engine::Run()
 {
+	LARGE_INTEGER frequency = {};
+	QueryPerformanceFrequency(&frequency);
+
+	LARGE_INTEGER currentTime = {};
+	QueryPerformanceCounter(&currentTime);
+	LARGE_INTEGER previousTime = currentTime;
+
+	float targetFrameTime = 120.0f; // 120 FPS 목표.
+	float oneFrameTime = 1.0f / targetFrameTime; // 한 프레임 시간 (초 단위).
+
 	// 유지.
 	// 메시지 확인 (게임 루프).
 	MSG message = {};
@@ -284,7 +297,26 @@ void Engine::Run()
 		}
 		else
 		{
-			Render();
+			QueryPerformanceCounter(&currentTime);
+
+			// Delta Time 계산.
+			float deltaTime =
+				static_cast<float>(currentTime.QuadPart - previousTime.QuadPart)
+				/ static_cast<float>(frequency.QuadPart);
+
+			if (deltaTime >= oneFrameTime)
+			{
+				// FPS 타이틀 바에 표시.
+				char buffer[256] = {};
+				sprintf_s(buffer, 256, "Wanted Renderer | FPS: %d", static_cast<int>(ceil(1.0f / deltaTime)));
+				SetWindowTextA(window->handle, buffer);
+
+				// 렌더링.
+				Render();
+
+				// 이전 시간 업데이트.
+				previousTime = currentTime;
+			}
 		}
 	}
 }
@@ -312,7 +344,7 @@ void Engine::BeginDraw()
 void Engine::Draw()
 {
 	// 2. 그리기.
-			// 입력 (정점 배열(버퍼), 인덱스 배열(버퍼), 입력 레이아웃).
+	// 입력 (정점 배열(버퍼), 인덱스 배열(버퍼), 입력 레이아웃).
 	static unsigned int stride = Vector3::Stride() * 2;
 	static unsigned int offset = 0;
 	context->IASetVertexBuffers(
@@ -336,5 +368,5 @@ void Engine::Draw()
 void Engine::EndDraw()
 {
 	// 3. 버퍼 교환.
-	swapChain->Present(1, 0);
+	swapChain->Present(0, 0);
 }
