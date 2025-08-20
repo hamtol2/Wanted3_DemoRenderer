@@ -2,7 +2,6 @@
 
 #include <d3d11.h>
 #include <dxgi.h>
-
 #include "Window.h"
 
 class Engine
@@ -11,8 +10,7 @@ public:
 	Engine(
 		const wchar_t* windowName,
 		unsigned int width,
-		unsigned int height,
-		WNDPROC messageProcedure
+		unsigned int height
 	);
 
 	~Engine();

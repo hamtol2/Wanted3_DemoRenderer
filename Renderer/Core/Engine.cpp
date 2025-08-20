@@ -1,8 +1,52 @@
 #include "Engine.h"
 #include <d3dcompiler.h>
+#include "Core.h"
+#include "Math/Vector3.h"
 
-Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int height, WNDPROC messageProcedure)
-	: window(new Window(windowName, width, height, messageProcedure))
+// 윈도우 메시지 처리 콜백.
+LRESULT CALLBACK MessageProcedure(
+	HWND window,
+	UINT message,
+	WPARAM wparam,
+	LPARAM lparam)
+{
+	// 일부 처리.
+	switch (message)
+	{
+		// 창 삭제 메시지.
+	case WM_DESTROY:
+		// 프로그램 종료 이벤트 발행.
+		PostQuitMessage(0);
+		return 0;
+
+	case WM_QUIT:
+		DestroyWindow(window);
+		return 0;
+
+		// 키다운.
+	case WM_KEYDOWN:
+		if (wparam == VK_ESCAPE)
+		{
+			// 종료 메시지 박스 띄우기.
+			if (MessageBoxA(nullptr, "Quit?", "Quit Program", MB_YESNO) == IDYES)
+			{
+				// Yes 버튼 누르면 창 제거.
+				DestroyWindow(window);
+				return 0;
+			}
+		}
+
+		return 0;
+
+		// 키업.
+	}
+
+	// 기본 처리.
+	return DefWindowProc(window, message, wparam, lparam);
+}
+
+Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int height)
+	: window(new Window(windowName, width, height, MessageProcedure))
 {
 	// DX 리소스 생성.
 	// 장치?(그래픽 카드) 생성.
@@ -65,7 +109,6 @@ Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int heigh
 	//	__uuidof(ID3D11Texture2D), 
 	//	reinterpret_cast<void**>(&backbuffer)
 	//);
-
 	result = swapChain->GetBuffer(0, IID_PPV_ARGS(&backbuffer));
 
 	if (FAILED(result))
@@ -92,15 +135,15 @@ Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int heigh
 	}
 
 	// (입력) 정점 배열.
-	float vertices[] = {
-		0.0f, 0.5f, 0.5f,
-		0.5f, -0.5f, 0.5f,
-		-0.5f, -0.5f, 0.5f,
+	Vector3 vertices[] = {
+		Vector3(0.0f, 0.5f, 0.5f), Vector3(1.0f, 0.0f, 0.0f),
+		Vector3(0.5f, -0.5f, 0.5f), Vector3(0.0f, 1.0f, 0.0f),
+		Vector3(-0.5f, -0.5f, 0.5f), Vector3(0.0f, 0.0f, 1.0f),
 	};
 
 	// 정점 버퍼.
 	D3D11_BUFFER_DESC vertexBufferDesc = {  };
-	vertexBufferDesc.ByteWidth = sizeof(float) * 9;
+	vertexBufferDesc.ByteWidth = Vector3::Stride() * 2 * 3;
 	vertexBufferDesc.Usage = D3D11_USAGE_DEFAULT;
 	vertexBufferDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
 
@@ -144,7 +187,8 @@ Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int heigh
 	// 입력의 구조를 알려줌.
 	D3D11_INPUT_ELEMENT_DESC inputDesc[] =
 	{
-		"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0
+		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "COLOR", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 }
 	};
 
 	// 입력 레이아웃 생성.
@@ -206,36 +250,20 @@ Engine::Engine(const wchar_t* windowName, unsigned int width, unsigned int heigh
 
 Engine::~Engine()
 {
-	if (window)
-	{
-		delete window;
-		window = nullptr;
-	}
+	// 창 삭제.
+	SafeDelete(window);
 
 	// 리소스.
-	if (device)
-	{
-		device->Release();
-		device = nullptr;
-	}
-
-	if (context)
-	{
-		context->Release();
-		context = nullptr;
-	}
-
-	if (swapChain)
-	{
-		swapChain->Release();
-		swapChain = nullptr;
-	}
-
-	if (renderTargetView)
-	{
-		renderTargetView->Release();
-		renderTargetView = nullptr;
-	}
+	SafeRelease(device);
+	SafeRelease(context);
+	SafeRelease(swapChain);
+	SafeRelease(renderTargetView);
+	SafeRelease(inputlayout);
+	SafeRelease(vertexShader);
+	SafeRelease(vertexShaderBuffer);
+	SafeRelease(pixelShader);
+	SafeRelease(pixelShaderBuffer);
+	SafeRelease(vertexBuffer);
 }
 
 void Engine::Run()
@@ -285,7 +313,7 @@ void Engine::Draw()
 {
 	// 2. 그리기.
 			// 입력 (정점 배열(버퍼), 인덱스 배열(버퍼), 입력 레이아웃).
-	static unsigned int stride = sizeof(float) * 3;
+	static unsigned int stride = Vector3::Stride() * 2;
 	static unsigned int offset = 0;
 	context->IASetVertexBuffers(
 		0, 1, &vertexBuffer, &stride, &offset

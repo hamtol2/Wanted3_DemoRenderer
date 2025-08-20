@@ -27,7 +27,7 @@ Window::Window(
 	}
 
 	// 창 크기 조정.
-	RECT rect{ 0, 0, width, height };
+	RECT rect{ 0, 0, (long)width, (long)height };
 	AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
 	//GetClientRect()
 
